@@ -29,7 +29,7 @@ body{font-family:'Nunito',Arial,sans-serif;color:var(--ink);background:var(--pap
 .app{width:min(1250px,97vw);padding:0 0 24px}
 .stage{height:100vh;height:100dvh;display:flex;flex-direction:column;padding-top:10px;position:relative}
 .instruction-box{position:absolute;top:10px;right:0;width:clamp(190px,22vw,300px);background:var(--panel);border:1px solid #dbe4ea;border-left:4px solid var(--gold);border-radius:14px;padding:10px 14px;font-size:14px;line-height:1.35;font-weight:600;color:var(--ink);box-shadow:0 2px 8px #1f3a4d14}
-@media (max-width:860px){.instruction-box{position:static;width:auto;margin:0 0 6px;flex:none}}
+@media (max-width:1100px){.instruction-box{position:static;width:auto;margin:0 0 6px;flex:none}}
 
 header{display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:6px;flex:none}
 .header-row{display:flex;align-items:center;gap:18px;width:100%}
@@ -39,7 +39,7 @@ header{display:flex;flex-direction:column;align-items:center;gap:6px;margin-bott
 h1{font-family:'Baloo 2',sans-serif;font-size:clamp(17px,2.1vw,24px);margin:0;color:var(--ink);font-weight:700}
 
 .controls{display:inline-flex;gap:4px;background:var(--panel);border-radius:999px;padding:4px;box-shadow:0 2px 8px #1f3a4d14}
-.controls button{border:0;border-radius:999px;padding:7px 15px;font-family:'Nunito',sans-serif;font-size:14px;font-weight:700;cursor:pointer;background:transparent;color:var(--ink-soft)}
+.controls button{border:0;border-radius:999px;padding:7px 12px;font-family:'Nunito',sans-serif;font-size:14px;font-weight:700;cursor:pointer;background:transparent;color:var(--ink-soft)}
 .controls button.active{background:var(--ink);color:white}
 .controls button:hover:not(.active){background:#eef3f6}
 
@@ -114,6 +114,8 @@ svg{display:block;width:100%;height:100%;flex:1;min-height:0}
 <button id="level3">Level 3</button>
 <button id="level4">Level 4</button>
 <button id="level5">Level 5</button>
+<button id="level6">Level 6</button>
+<button id="level7">Level 7</button>
 </div>
 </header>
 
@@ -148,7 +150,7 @@ const validateBtn=document.getElementById('validate');
 const legend=document.getElementById('legend');
 const helpEl=document.getElementById('help');
 
-let level=1, target=0, given=[], answer=null, score=0, running=false, locked=false, started=false, startTime=0, timerRAF=null;
+let level=1, target=0, given=[], fixed=[], answer=null, score=0, running=false, locked=false, started=false, startTime=0, timerRAF=null;
 const MAX=20, cx=600, beamY=285, spacing=27;
 const leftX=n=>cx-n*spacing, rightX=n=>cx+n*spacing;
 
@@ -174,7 +176,7 @@ function randomInt(a,b){return a+Math.floor(Math.random()*(b-a+1))}
 function shuffle(a){return a.sort(()=>Math.random()-.5)}
 
 function newExercise(){
-  started=true; answer=null; given=[]; locked=false; statusEl.textContent=''; statusEl.className='status';
+  started=true; answer=null; given=[]; fixed=[]; locked=false; statusEl.textContent=''; statusEl.className='status';
   validateBtn.disabled=true;
   timerEl.textContent='00:00.0';
   if(level===1){
@@ -190,6 +192,26 @@ function newExercise(){
   }else if(level===4){
     target=randomInt(6,20);
     instruction.textContent='Finde drei Werte rechts, deren Summe die Scheibe links ausgleicht. Verdopplungen sind erlaubt.';
+  }else if(level===5){
+    // Zwei Scheiben links (verschieden oder doppelt). Summe >= 4, damit es mindestens eine andere Kombination gibt.
+    let a,b;
+    do{ a=randomInt(1,12); b=randomInt(1,12); }while(a+b<4);
+    given=[a,b]; target=a+b;
+    instruction.textContent='Links liegen zwei Scheiben. Lege rechts zwei Scheiben, die die Waage ausgleichen \u2013 aber mit einer anderen Kombination als links.';
+  }else if(level===6){
+    // Zwei Scheiben links; rechts liegt schon eine Scheibe c, die nicht in der linken Kombination vorkommt
+    // (so ist ein Kopieren der linken Kombination unmoeglich). Gesucht: d = Summe - c.
+    let a,b,cands;
+    do{
+      a=randomInt(1,12); b=randomInt(1,12);
+      cands=[];
+      for(let c=1;c<=MAX;c++){
+        if(c!==a && c!==b && c<a+b && (a+b-c)<=MAX) cands.push(c);
+      }
+    }while(cands.length===0);
+    given=[a,b]; target=a+b;
+    fixed=[cands[randomInt(0,cands.length-1)]];
+    instruction.textContent='Links liegen zwei Scheiben, rechts liegt schon eine. Lege die zweite Scheibe rechts, damit die Waage im Gleichgewicht ist.';
   }else{
     target=randomInt(2,10);
     let parts=[];
@@ -239,39 +261,57 @@ function renderPile(g,values,xFn,type){
 
 // Zählt, wie oft der Wert n in der Antwort des Nutzers vorkommt
 function countOf(n){
-  if(level<=2) return answer===n ? 1 : 0;
+  if(level<=2||level===6) return answer===n ? 1 : 0;
   return answer ? answer.filter(v=>v===n).length : 0;
 }
 
 // Zeichnet für jede Markierung auf der Antwortseite entweder ein leeres Feld oder 1 bzw. 2 gestapelte Scheiben.
 // Erst werden ALLE leeren Felder gezeichnet, danach ALLE belegten Felder — so liegt eine gesetzte
 // Scheibe immer vollständig über den benachbarten leeren Feldern, unabhängig von ihrer Position.
-function renderAnswerPegs(g,side,xFn,type){
-  const empties=[], filled=[];
-  for(let n=1;n<=MAX;n++){
-    (countOf(n)===0 ? empties : filled).push(n);
-  }
-  empties.forEach(n=>{
+function renderAnswerPegs(g,side,xFn,type,fixedVals=[]){
+  const fixedCount=n=>fixedVals.filter(v=>v===n).length;
+  const zone=n=>{
     const x=xFn(n);
     const z=el('g',{class:'dropzone'});
     z.appendChild(el('circle',{cx:x,cy:beamY-31,r:21}));
     z.addEventListener('click',e=>{e.stopPropagation();if(locked||!running)return;place(side,n)});
     g.appendChild(z);
-  });
+  };
+  const empties=[], filled=[];
+  for(let n=1;n<=MAX;n++){
+    (countOf(n)===0 ? empties : filled).push(n);
+  }
+  empties.forEach(zone);
+  // Pegs mit fester Scheibe (Stufe 6) behalten immer eine klickbare Zone unter der festen Scheibe
+  fixedVals.forEach(n=>{ if(countOf(n)>0) zone(n); });
+  if(fixedVals.length){
+    const fg=el('g',{'pointer-events':'none'});
+    renderPile(fg,fixedVals,xFn,'yellow');
+    g.appendChild(fg);
+  }
   filled.forEach(n=>{
     const x=xFn(n);
     const count=countOf(n);
+    const base=fixedCount(n);
     const wrap=el('g',{class:'filled-peg'});
-    for(let k=0;k<count;k++) wrap.appendChild(rondelle(x,(beamY-31)-k*13,n,type));
+    for(let k=0;k<count;k++) wrap.appendChild(rondelle(x,(beamY-31)-(base+k)*13,n,type));
     wrap.addEventListener('click',e=>{e.stopPropagation();if(locked||!running)return;place(side,n)});
     g.appendChild(wrap);
   });
 }
 
+// Stufe 5: vergleicht die Antwort mit der linken Kombination (Reihenfolge egal)
+function isCopy(){
+  if(level!==5||!Array.isArray(answer)||answer.length!==2||given.length!==2) return false;
+  const x=[...answer].sort((p,q)=>p-q), y=[...given].sort((p,q)=>p-q);
+  return x[0]===y[0]&&x[1]===y[1];
+}
+const COPY_MSG='Nicht kopieren! Finde eine andere Kombination.';
+
 function place(side,n){
-  if(level<=2){
+  if(level<=2||level===6){
     answer = (answer===n) ? null : n;
-  }else if(level===5){
+  }else if(level===7){
     if(!answer) answer=[];
     const count=answer.filter(v=>v===n).length;
     if(count===0){
@@ -282,7 +322,7 @@ function place(side,n){
   }else{
     if(!answer) answer=[];
     const count=answer.filter(v=>v===n).length;
-    const maxTotal = level===3 ? 2 : 3;
+    const maxTotal = level===4 ? 3 : 2;
     if(count===0){
       if(answer.length<maxTotal) answer.push(n);
     }else if(count===1){
@@ -296,6 +336,7 @@ function place(side,n){
     }
   }
   statusEl.textContent='';statusEl.className='status';
+  if(isCopy()){ statusEl.textContent=COPY_MSG; statusEl.className='status bad'; }
   validateBtn.disabled=false;
   draw();
 }
@@ -362,6 +403,14 @@ function draw(){
       renderAnswerPegs(g,'right',rightX,'yellow');
     }
     if(level===5){
+      renderPile(g,given,leftX,'yellow');
+      renderAnswerPegs(g,'right',rightX,'yellow');
+    }
+    if(level===6){
+      renderPile(g,given,leftX,'yellow');
+      renderAnswerPegs(g,'right',rightX,'yellow',fixed);
+    }
+    if(level===7){
       renderPile(g,[target],leftX,'yellow');
       renderAnswerPegs(g,'right',rightX,'red');
     }
@@ -374,7 +423,8 @@ function draw(){
 function currentMasses(){
   if(level===1)return {L:target,R:answer===null?0:answer};
   if(level===2)return {L:given.reduce((a,b)=>a+b,0),R:answer===null?0:answer};
-  if(level===3||level===4)return {L:target,R:answer?answer.reduce((a,b)=>a+b,0):0};
+  if(level===3||level===4||level===5)return {L:target,R:answer?answer.reduce((a,b)=>a+b,0):0};
+  if(level===6)return {L:target,R:fixed.reduce((a,b)=>a+b,0)+(answer===null?0:answer)};
   return {L:target,R:answer?answer.reduce((a,b)=>a+b,0)/2:0};
 }
 
@@ -395,18 +445,24 @@ function validAnswer(){
   if(level===2)return answer!==null && answer===target;
   if(level===3)return Array.isArray(answer)&&answer.length===2&&answer[0]+answer[1]===target;
   if(level===4)return Array.isArray(answer)&&answer.length===3&&answer.reduce((a,b)=>a+b,0)===target;
-  if(level===5)return Array.isArray(answer)&&answer.length>=1&&answer.length<=2&&answer.reduce((a,b)=>a+b,0)===2*target;
+  if(level===5)return Array.isArray(answer)&&answer.length===2&&answer[0]+answer[1]===target&&!isCopy();
+  if(level===6)return answer!==null&&fixed[0]+answer===target;
+  if(level===7)return Array.isArray(answer)&&answer.length>=1&&answer.length<=2&&answer.reduce((a,b)=>a+b,0)===2*target;
 }
 
 function check(){
   if(!running || locked)return;
   const complete =
-    (level<=2 && answer!==null) ||
-    (level===3 && answer && answer.length===2) ||
+    ((level<=2||level===6) && answer!==null) ||
+    ((level===3||level===5) && answer && answer.length===2) ||
     (level===4 && answer && answer.length===3) ||
-    (level===5 && answer && answer.length>=1);
+    (level===7 && answer && answer.length>=1);
   if(!complete){
     statusEl.textContent='Vervollst\u00E4ndige deine Antwort, bevor du best\u00E4tigst.';
+    statusEl.className='status bad'; return;
+  }
+  if(isCopy()){
+    statusEl.textContent=COPY_MSG;
     statusEl.className='status bad'; return;
   }
   if(validAnswer()){
@@ -424,7 +480,7 @@ function check(){
 
 // Affiche l'égalité de référence sous forme de symboles uniquement (pas de texte)
 function updateLegend(){
-  if(level===5){
+  if(level===7){
     legend.innerHTML='<span class="mini y"></span><span class="eq">=</span><span class="mini r"></span><span class="mini r"></span>';
   }else{
     legend.innerHTML='<span class="mini y"></span><span class="eq">=</span><span class="mini y"></span>';
@@ -438,7 +494,9 @@ function updateHelp(){
     2:'Klicke auf eine Markierung rechts, um deine Scheibe abzulegen. Klicke noch einmal darauf, um sie zu entfernen.',
     3:'Klicke auf eine Markierung rechts, um eine Scheibe abzulegen. Ein 2. Klick auf dieselbe Markierung verdoppelt sie, ein 3. Klick entfernt beide. Du brauchst genau zwei Scheiben.',
     4:'Klicke auf eine Markierung rechts, um eine Scheibe abzulegen. Ein 2. Klick auf dieselbe Markierung verdoppelt sie (z.\u00A0B. 5+5), ein 3. Klick entfernt beide. Du brauchst genau drei Scheiben. Du darfst zwei Scheiben auf denselben Punkt setzen',
-    5:'Klicke auf eine Markierung rechts, um eine rote Scheibe abzulegen. Ein 2. Klick auf dieselbe Markierung entfernt sie wieder \u2013 Verdopplungen sind hier nicht erlaubt. Du kannst 1 oder 2 verschiedene rote Scheiben verwenden, deren Summe das Doppelte des Zielwerts ergibt.'
+    5:'Klicke auf eine Markierung rechts, um eine Scheibe abzulegen. Ein 2. Klick auf dieselbe Markierung verdoppelt sie, ein 3. Klick entfernt beide. Du brauchst genau zwei Scheiben, aber nicht dieselbe Kombination wie links.',
+    6:'Klicke auf eine Markierung rechts, um die zweite Scheibe abzulegen. Ein 2. Klick auf dieselbe Markierung entfernt sie wieder. Du kannst sie auch auf die Scheibe legen, die schon rechts liegt.',
+    7:'Klicke auf eine Markierung rechts, um eine rote Scheibe abzulegen. Ein 2. Klick auf dieselbe Markierung entfernt sie wieder \u2013 Verdopplungen sind hier nicht erlaubt. Du kannst 1 oder 2 verschiedene rote Scheiben verwenden, deren Summe das Doppelte des Zielwerts ergibt.'
   };
   helpEl.textContent=texts[level];
 }
@@ -450,7 +508,7 @@ function setLevel(n){
   updateLegend();
   updateHelp();
   stopTimer(); timerEl.textContent='00:00.0';
-  started=false; target=0; answer=null; given=[]; locked=false;
+  started=false; target=0; answer=null; given=[]; fixed=[]; locked=false;
   statusEl.textContent='';statusEl.className='status';
   instruction.textContent='Klicke auf \u201EStart\u201C, um zu beginnen.';
   validateBtn.disabled=true;
@@ -462,6 +520,8 @@ document.getElementById('level2').onclick=()=>setLevel(2);
 document.getElementById('level3').onclick=()=>setLevel(3);
 document.getElementById('level4').onclick=()=>setLevel(4);
 document.getElementById('level5').onclick=()=>setLevel(5);
+document.getElementById('level6').onclick=()=>setLevel(6);
+document.getElementById('level7').onclick=()=>setLevel(7);
 launchBtn.onclick=launch;
 validateBtn.onclick=check;
 
