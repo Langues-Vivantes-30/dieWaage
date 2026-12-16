@@ -21,6 +21,8 @@
   --gold-deep:#A47D0D;
   --red:#E2574C;
   --red-deep:#A93636;
+  --blue:#4A90D9;
+  --blue-deep:#2B5F9E;
   --green:#3FA772;
 }
 *{box-sizing:border-box}
@@ -62,6 +64,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .legend .mini{width:26px;height:26px;border-radius:50%;flex:none}
 .legend .mini.y{border:3px solid var(--gold-deep);background:radial-gradient(circle,var(--panel) 30%,var(--gold) 31%)}
 .legend .mini.r{border:3px solid var(--red-deep);background:radial-gradient(circle,var(--panel) 30%,var(--red) 31%)}
+.legend .mini.b{border:3px solid var(--blue-deep);background:radial-gradient(circle,var(--panel) 30%,var(--blue) 31%)}
 
 .balance-wrap{background:var(--panel);border-radius:26px;box-shadow:0 8px 24px #1f3a4d1a;padding:8px 8px 10px;flex:1 1 auto;min-height:0;display:flex}
 svg{display:block;width:100%;height:100%;flex:1;min-height:0}
@@ -77,6 +80,7 @@ svg{display:block;width:100%;height:100%;flex:1;min-height:0}
 
 .disc-top.yellow{fill:var(--gold);stroke:var(--gold-deep)}
 .disc-top.red{fill:var(--red);stroke:var(--red-deep)}
+.disc-top.blue{fill:var(--blue);stroke:var(--blue-deep)}
 .disc-top{stroke-width:2}
 .disc-hole{fill:var(--panel)}
 .disc-text{font-family:'Baloo 2',sans-serif;font-size:18px;font-weight:700;pointer-events:none;fill:var(--ink)}
@@ -215,7 +219,7 @@ function newExercise(){
   }else{
     target=randomInt(2,10);
     let parts=[];
-    // 2 bis 4 rote Scheiben, deren Werte zusammen 2 × Zielwert ergeben.
+    // 2 bis 4 blaue Scheiben, deren Werte zusammen 2 × Zielwert ergeben.
     const count=randomInt(2,4);
     let remaining=2*target;
     for(let i=0;i<count-1;i++){
@@ -225,7 +229,7 @@ function newExercise(){
     parts.push(remaining);
     if(parts.some(v=>v>20)){ newExercise(); return; }
     given=shuffle(parts);
-    instruction.textContent='Finde einen Wert rechts, der das Doppelte der gelben Scheibe ist, oder zwei verschiedene Werte, deren Summe das Doppelte ergibt.';
+    instruction.textContent='Finde einen Wert rechts, der das Doppelte der roten Scheibe ist, oder zwei verschiedene Werte, deren Summe das Doppelte ergibt.';
   }
   draw();
 }
@@ -387,32 +391,32 @@ function draw(){
     }
 
     if(level===1){
-      renderPile(g,[target],leftX,'yellow');
+      renderPile(g,[target],leftX,'red');
       renderAnswerPegs(g,'right',rightX,'yellow');
     }
     if(level===2){
-      renderPile(g,given,leftX,'yellow');
+      renderPile(g,given,leftX,'red');
       renderAnswerPegs(g,'right',rightX,'yellow');
     }
     if(level===3){
-      renderPile(g,[target],leftX,'yellow');
+      renderPile(g,[target],leftX,'red');
       renderAnswerPegs(g,'right',rightX,'yellow');
     }
     if(level===4){
-      renderPile(g,[target],leftX,'yellow');
+      renderPile(g,[target],leftX,'red');
       renderAnswerPegs(g,'right',rightX,'yellow');
     }
     if(level===5){
-      renderPile(g,given,leftX,'yellow');
+      renderPile(g,given,leftX,'red');
       renderAnswerPegs(g,'right',rightX,'yellow');
     }
     if(level===6){
-      renderPile(g,given,leftX,'yellow');
+      renderPile(g,given,leftX,'red');
       renderAnswerPegs(g,'right',rightX,'yellow',fixed);
     }
     if(level===7){
-      renderPile(g,[target],leftX,'yellow');
-      renderAnswerPegs(g,'right',rightX,'red');
+      renderPile(g,[target],leftX,'red');
+      renderAnswerPegs(g,'right',rightX,'blue');
     }
   }
 
@@ -481,9 +485,9 @@ function check(){
 // Affiche l'égalité de référence sous forme de symboles uniquement (pas de texte)
 function updateLegend(){
   if(level===7){
-    legend.innerHTML='<span class="mini y"></span><span class="eq">=</span><span class="mini r"></span><span class="mini r"></span>';
+    legend.innerHTML='<span class="mini r"></span><span class="eq">=</span><span class="mini b"></span><span class="mini b"></span>';
   }else{
-    legend.innerHTML='<span class="mini y"></span><span class="eq">=</span><span class="mini y"></span>';
+    legend.innerHTML='<span class="mini r"></span><span class="eq">=</span><span class="mini y"></span>';
   }
 }
 
@@ -496,7 +500,7 @@ function updateHelp(){
     4:'Klicke auf eine Markierung rechts, um eine Scheibe abzulegen. Ein 2. Klick auf dieselbe Markierung verdoppelt sie (z.\u00A0B. 5+5), ein 3. Klick entfernt beide. Du brauchst genau drei Scheiben. Du darfst zwei Scheiben auf denselben Punkt setzen',
     5:'Klicke auf eine Markierung rechts, um eine Scheibe abzulegen. Ein 2. Klick auf dieselbe Markierung verdoppelt sie, ein 3. Klick entfernt beide. Du brauchst genau zwei Scheiben, aber nicht dieselbe Kombination wie links.',
     6:'Klicke auf eine Markierung rechts, um die zweite Scheibe abzulegen. Ein 2. Klick auf dieselbe Markierung entfernt sie wieder. Du kannst sie auch auf die Scheibe legen, die schon rechts liegt.',
-    7:'Klicke auf eine Markierung rechts, um eine rote Scheibe abzulegen. Ein 2. Klick auf dieselbe Markierung entfernt sie wieder \u2013 Verdopplungen sind hier nicht erlaubt. Du kannst 1 oder 2 verschiedene rote Scheiben verwenden, deren Summe das Doppelte des Zielwerts ergibt.'
+    7:'Klicke auf eine Markierung rechts, um eine blaue Scheibe abzulegen. Ein 2. Klick auf dieselbe Markierung entfernt sie wieder \u2013 Verdopplungen sind hier nicht erlaubt. Du kannst 1 oder 2 verschiedene blaue Scheiben verwenden, deren Summe das Doppelte des Zielwerts ergibt.'
   };
   helpEl.textContent=texts[level];
 }
